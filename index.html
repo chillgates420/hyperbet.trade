@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Endocrine System — Interactive Reference</title>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --panel: #111827;
+      --border: #1e2d45;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --accent3: #34d399;
+      --warn: #fb923c;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --highlight: rgba(56,189,248,0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--panel);
+    }
+    header h1 { font-size: 15px; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+    header span { color: var(--muted); font-size: 11px; }
+    .layout {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      height: calc(100vh - 53px);
+    }
+    /* ─── Left panel: body diagram ─── */
+    #diagram-panel {
+      border-right: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      background: #0d1322;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #body-svg {
+      width: 320px;
+      height: auto;
+      position: relative;
+      z-index: 1;
+    }
+    .gland-dot {
+      cursor: pointer;
+      transition: r 0.15s, filter 0.15s;
+      filter: drop-shadow(0 0 6px currentColor);
+    }
+    .gland-dot:hover, .gland-dot.active {
+      filter: drop-shadow(0 0 14px currentColor) brightness(1.4);
+    }
+    .gland-label {
+      font-size: 10px;
+      fill: var(--muted);
+      pointer-events: none;
+      font-family: 'SF Mono', monospace;
+      transition: fill 0.15s;
+    }
+    .gland-label.active { fill: var(--accent); }
+    /* connector lines */
+    .gland-line { stroke: var(--border); stroke-width: 1; fill: none; stroke-dasharray: 3 3; }
+    /* ─── Right panel ─── */
+    #info-panel {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      overflow: hidden;
+    }
+    #tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .tab {
+      padding: 10px 20px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      border-bottom: 2px solid transparent;
+      transition: color .15s, border-color .15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    #content-area { overflow-y: auto; padding: 28px 32px; }
+    /* ─── Gland card ─── */
+    .gland-title {
+      font-size: 22px;
+      color: var(--accent);
+      letter-spacing: .04em;
+      margin-bottom: 4px;
+    }
+    .gland-subtitle { color: var(--muted); font-size: 11px; margin-bottom: 20px; }
+    .section-head {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--accent2);
+      margin: 20px 0 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    /* hormone pills */
+    .hormone-grid { display: flex; flex-direction: column; gap: 10px; }
+    .hormone-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      position: relative;
+      transition: border-color .15s;
+    }
+    .hormone-card:hover { border-color: var(--accent); }
+    .hormone-card .h-name { color: var(--accent3); font-size: 12px; font-weight: 700; }
+    .hormone-card .h-class { color: var(--muted); font-size: 10px; margin-bottom: 6px; }
+    .hormone-card .h-desc { color: var(--text); font-size: 12px; }
+    .hormone-card .h-mech {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      border-left: 2px solid var(--accent2);
+      padding-left: 8px;
+    }
+    /* feedback diagram */
+    .feedback-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 8px;
+    }
+    .fb-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .fb-node {
+      background: var(--highlight);
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .fb-arrow { color: var(--warn); font-size: 16px; flex-shrink: 0; }
+    .fb-neg { color: var(--accent3); font-size: 10px; margin-left: 4px; }
+    /* pathology tags */
+    .path-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .path-tag {
+      background: rgba(251,146,60,.1);
+      border: 1px solid rgba(251,146,60,.35);
+      color: var(--warn);
+      border-radius: 4px;
+      padding: 3px 9px;
+      font-size: 11px;
+    }
+    /* interaction map */
+    .interact-item { margin-bottom: 10px; }
+    .interact-item strong { color: var(--accent3); }
+    /* ─── Overview tab ─── */
+    .overview-intro { color: var(--text); font-size: 13px; line-height: 1.75; margin-bottom: 20px; }
+    .overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ov-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .ov-card:hover { border-color: var(--accent); background: var(--highlight); }
+    .ov-card .ov-name { color: var(--accent); font-size: 12px; margin-bottom: 4px; }
+    .ov-card .ov-tag { color: var(--muted); font-size: 10px; }
+    /* ─── Axis tab ─── */
+    .axis-diagram { margin: 16px 0; }
+    .axis-node {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 16px;
+      margin-bottom: 0;
+      font-size: 12px;
+    }
+    .axis-node .ax-title { color: var(--accent2); margin-bottom: 2px; font-size: 13px; }
+    .axis-connector {
+      display: flex;
+      align-items: center;
+      padding: 2px 0 2px 24px;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .axis-arrow { font-size: 18px; color: var(--warn); }
+    .neg-feedback {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--accent3);
+      margin-top: 12px;
+      padding: 8px 12px;
+      background: rgba(52,211,153,.07);
+      border: 1px solid rgba(52,211,153,.25);
+      border-radius: 6px;
+    }
+    /* ─── Status bar ─── */
+    #status-bar {
+      border-top: 1px solid var(--border);
+      padding: 7px 32px;
+      display: flex;
+      gap: 24px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .05em;
+    }
+    #status-bar span { color: var(--accent); }
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    /* placeholder */
+    .placeholder {
+      color: var(--muted);
+      text-align: center;
+      margin-top: 80px;
+      font-size: 12px;
+      line-height: 2;
+    }
+    .placeholder .big { font-size: 36px; display: block; margin-bottom: 8px; opacity: .3; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Endocrine System</h1>
+  <span>Interactive Reference · Gland → Hormone → Mechanism</span>
+</header>
+
+<div class="layout">
+  <!-- Left: SVG body diagram -->
+  <div id="diagram-panel">
+    <svg id="body-svg" viewBox="0 0 320 680" xmlns="http://www.w3.org/2000/svg">
+      <!-- Body silhouette -->
+      <defs>
+        <radialGradient id="bodyGrad" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#1a2535"/>
+          <stop offset="100%" stop-color="#0d1322"/>
+        </radialGradient>
+      </defs>
+      <!-- Simplified human torso/head outline -->
+      <!-- Head -->
+      <ellipse cx="160" cy="60" rx="42" ry="48" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Neck -->
+      <rect x="148" y="104" width="24" height="22" rx="4" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Torso -->
+      <path d="M100,126 L80,220 L75,340 L90,400 L230,400 L245,340 L240,220 L220,126 Z"
+            fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Pelvis -->
+      <path d="M90,400 Q90,450 115,460 L160,462 L205,460 Q230,450 230,400 Z"
+            fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Upper arms -->
+      <path d="M100,135 L70,140 L55,230 L75,240 L95,175 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <path d="M220,135 L250,140 L265,230 L245,240 L225,175 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Forearms -->
+      <path d="M55,230 L42,310 L60,315 L75,240 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <path d="M265,230 L278,310 L260,315 L245,240 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Upper legs -->
+      <path d="M115,460 L100,560 L130,568 L145,462 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <path d="M205,460 L220,560 L190,568 L175,462 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <!-- Lower legs -->
+      <path d="M100,560 L95,640 L120,640 L130,568 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+      <path d="M220,560 L225,640 L200,640 L190,568 Z" fill="url(#bodyGrad)" stroke="#1e3a5f" stroke-width="1.5"/>
+
+      <!-- ── Connector lines to labels ── -->
+      <line class="gland-line" x1="160" y1="42" x2="35" y2="20"/>
+      <line class="gland-line" x1="160" y1="55" x2="285" y2="32"/>
+      <line class="gland-line" x1="148" y1="118" x2="285" y2="105"/>
+      <line class="gland-line" x1="148" y1="125" x2="35" y2="142"/>
+      <line class="gland-line" x1="160" y1="188" x2="35" y2="195"/>
+      <line class="gland-line" x1="148" y1="275" x2="35" y2="270"/>
+      <line class="gland-line" x1="155" y1="310" x2="285" y2="315"/>
+      <line class="gland-line" x1="160" y1="390" x2="285" y2="390"/>
+
+      <!-- ── Labels (static, positioned) ── -->
+      <text x="6" y="18" class="gland-label" id="lbl-hypothalamus">Hypothalamus</text>
+      <text x="238" y="30" class="gland-label" id="lbl-pineal">Pineal</text>
+      <text x="238" y="103" class="gland-label" id="lbl-pituitary">Pituitary</text>
+      <text x="6" y="140" class="gland-label" id="lbl-thyroid">Thyroid</text>
+      <text x="6" y="193" class="gland-label" id="lbl-thymus">Thymus</text>
+      <text x="6" y="268" class="gland-label" id="lbl-adrenal">Adrenal</text>
+      <text x="238" y="313" class="gland-label" id="lbl-pancreas">Pancreas</text>
+      <text x="238" y="388" class="gland-label" id="lbl-gonads">Gonads</text>
+
+      <!-- ── Gland dots ── -->
+      <!-- Hypothalamus (center of brain) -->
+      <circle class="gland-dot" id="dot-hypothalamus" cx="160" cy="42" r="7" fill="#38bdf8" color="#38bdf8"
+              data-gland="hypothalamus"/>
+      <!-- Pineal -->
+      <circle class="gland-dot" id="dot-pineal" cx="168" cy="52" r="5" fill="#818cf8" color="#818cf8"
+              data-gland="pineal"/>
+      <!-- Pituitary -->
+      <circle class="gland-dot" id="dot-pituitary" cx="152" cy="72" r="6" fill="#f472b6" color="#f472b6"
+              data-gland="pituitary"/>
+      <!-- Thyroid -->
+      <circle class="gland-dot" id="dot-thyroid" cx="160" cy="120" r="7" fill="#34d399" color="#34d399"
+              data-gland="thyroid"/>
+      <!-- Parathyroid (tiny, on thyroid) -->
+      <circle class="gland-dot" id="dot-parathyroid" cx="153" cy="125" r="4" fill="#a3e635" color="#a3e635"
+              data-gland="parathyroid"/>
+      <!-- Thymus -->
+      <circle class="gland-dot" id="dot-thymus" cx="160" cy="188" r="8" fill="#67e8f9" color="#67e8f9"
+              data-gland="thymus"/>
+      <!-- Adrenal (x2, sit atop kidneys) -->
+      <circle class="gland-dot" id="dot-adrenal" cx="148" cy="275" r="7" fill="#fb923c" color="#fb923c"
+              data-gland="adrenal"/>
+      <circle class="gland-dot" cx="172" cy="275" r="7" fill="#fb923c" color="#fb923c"
+              data-gland="adrenal" style="pointer-events:none;opacity:.6"/>
+      <!-- Pancreas -->
+      <circle class="gland-dot" id="dot-pancreas" cx="155" cy="310" r="7" fill="#facc15" color="#facc15"
+              data-gland="pancreas"/>
+      <!-- Gonads -->
+      <circle class="gland-dot" id="dot-gonads" cx="155" cy="390" r="8" fill="#e879f9" color="#e879f9"
+              data-gland="gonads"/>
+    </svg>
+  </div>
+
+  <!-- Right: info panel -->
+  <div id="info-panel">
+    <div id="tabs">
+      <div class="tab active" data-tab="gland">Gland Detail</div>
+      <div class="tab" data-tab="overview">All Glands</div>
+      <div class="tab" data-tab="axes">HPx Axes</div>
+      <div class="tab" data-tab="interactions">Cross-talk</div>
+    </div>
+    <div id="content-area">
+      <div class="placeholder">
+        <span class="big">⬡</span>
+        Click a gland on the diagram<br/>or browse via tabs above
+      </div>
+    </div>
+    <div id="status-bar">
+      <div>GLAND: <span id="sb-gland">—</span></div>
+      <div>HORMONES: <span id="sb-hormones">—</span></div>
+      <div>CLASS: <span id="sb-class">—</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {
+  hypothalamus: {
+    name: "Hypothalamus",
+    subtitle: "Master neuroendocrine integrator · Diencephalon, ~4 g",
+    color: "#38bdf8",
+    class: "Neuroendocrine",
+    hormones: [
+      { name: "GnRH", fullName: "Gonadotropin-Releasing Hormone", class: "Decapeptide",
+        desc: "Pulsatile release (every 60–120 min) stimulates LH/FSH from pituitary gonadotrophs. Continuous administration paradoxically suppresses — exploited pharmacologically (e.g., leuprolide in prostate cancer).",
+        mech: "Gq → PLC → IP₃ → Ca²⁺ → exocytosis of LH/FSH" },
+      { name: "TRH", fullName: "Thyrotropin-Releasing Hormone", class: "Tripeptide",
+        desc: "Stimulates TSH and prolactin release. Also modulates CNS neuronal excitability independent of its peripheral role.",
+        mech: "Gq → PLC → PKC" },
+      { name: "CRH", fullName: "Corticotropin-Releasing Hormone", class: "41-aa peptide",
+        desc: "Central stress integrator. Drives HPA axis; also acts as neuromodulator amplifying anxiety and arousal circuits (LC-NE, amygdala).",
+        mech: "Gs → cAMP → PKA → POMC transcription in corticotrophs" },
+      { name: "GHRH / Somatostatin", fullName: "Growth Hormone–Releasing / Inhibiting", class: "Peptides",
+        desc: "Antagonistic pair: GHRH stimulates GH release; somatostatin (SRIF) inhibits GH and TSH, and suppresses GI secretions (used clinically as octreotide).",
+        mech: "GHRH: Gs/cAMP; Somatostatin: Gi → ↓cAMP" },
+      { name: "Dopamine (DA)", fullName: "Dopamine (PIF)", class: "Catecholamine",
+        desc: "Primary prolactin-inhibiting factor. Tonically suppresses prolactin; dopamine agonists (cabergoline) treat prolactinomas. Also acts as neurotransmitter in mesolimbic and nigrostriatal circuits.",
+        mech: "D2 receptor → Gi → ↓cAMP → ↓prolactin exocytosis" },
+    ],
+    feedback: [
+      { src: "Cortex / limbic inputs", arrow: "→", dst: "Hypothalamus", note: "" },
+      { src: "Hypothalamus (CRH/TRH/GnRH…)", arrow: "→", dst: "Anterior Pituitary", note: "" },
+      { src: "Peripheral hormones (cortisol, T₃, estradiol…)", arrow: "⊣", dst: "Hypothalamus", note: "long-loop −FB" },
+    ],
+    pathology: ["Kallmann syndrome (GnRH neuron migration failure)", "Hypothalamic obesity", "Diabetes insipidus (ADH deficit — NB: ADH made here, released at posterior pituitary)"],
+    axes: ["HPA", "HPT", "HPG", "GH axis"],
+  },
+  pituitary: {
+    name: "Pituitary Gland",
+    subtitle: "Adenohypophysis + Neurohypophysis · Sella turcica, ~0.6 g",
+    color: "#f472b6",
+    class: "Master endocrine",
+    hormones: [
+      { name: "GH", fullName: "Growth Hormone (Somatotropin)", class: "191-aa polypeptide",
+        desc: "Direct effects: lipolysis, insulin antagonism, protein synthesis. Indirect: stimulates hepatic IGF-1, which mediates most anabolic/mitogenic effects. Pulsatile; dominant nocturnal surge (slow-wave sleep).",
+        mech: "GHR (JAK2-STAT5 signaling) → IGF-1 transcription" },
+      { name: "TSH", fullName: "Thyroid-Stimulating Hormone", class: "Glycoprotein (α+β subunit)",
+        desc: "Stimulates thyroid iodine uptake, T₄/T₃ synthesis, and thyrocyte proliferation. Shares α-subunit with LH, FSH, hCG — clinically relevant cross-reactivity at TSH-R with hCG in pregnancy.",
+        mech: "Gs → cAMP → PKA → T₄/T₃ synthesis + release" },
+      { name: "ACTH", fullName: "Adrenocorticotropic Hormone", class: "39-aa peptide (POMC cleavage)",
+        desc: "Drives cortisol and adrenal androgen synthesis. Derived from POMC along with α-MSH, β-endorphin. Circadian peak at 6–8 AM. Chronically elevated ACTH → adrenal hyperplasia.",
+        mech: "MC2R → Gs/cAMP → StAR protein → steroidogenesis" },
+      { name: "LH / FSH", fullName: "Luteinizing / Follicle-Stimulating Hormones", class: "Glycoproteins",
+        desc: "LH: triggers ovulation (LH surge), stimulates testosterone synthesis in Leydig cells. FSH: folliculogenesis, spermatogenesis support. Ratio is diagnostically critical (e.g., PCOS: LH:FSH > 2:1).",
+        mech: "LHR/FSHR → Gs → cAMP → steroidogenesis / gametogenesis" },
+      { name: "Prolactin", fullName: "Prolactin (PRL)", class: "199-aa polypeptide",
+        desc: "Stimulates milk production, suppresses GnRH (lactational amenorrhea). Hyperprolactinemia → hypogonadism. Unique: tonically inhibited (dopamine); any pituitary stalk lesion raises PRL.",
+        mech: "PRLR → JAK2-STAT5 → casein/lactalbumin gene expression" },
+      { name: "ADH / Oxytocin", fullName: "Vasopressin (ADH) / Oxytocin", class: "Nonapeptides (neurohypophyseal)",
+        desc: "Made in hypothalamic nuclei (supraoptic, paraventricular), stored/released from posterior pituitary. ADH: water reabsorption at collecting duct (V2R → cAMP → aquaporin-2 insertion). Oxytocin: uterine contraction, lactation let-down, social bonding.",
+        mech: "ADH: V2R → cAMP → AQP2; V1aR → Gq → vasoconstriction" },
+    ],
+    feedback: [
+      { src: "Hypothalamic releasing hormones", arrow: "→", dst: "Anterior Pituitary trophic hormones", note: "" },
+      { src: "Target gland hormones (cortisol, T₃/T₄, sex steroids)", arrow: "⊣", dst: "Pituitary (& hypothalamus)", note: "long-loop −FB" },
+      { src: "IGF-1, inhibin", arrow: "⊣", dst: "Pituitary (GH, FSH)", note: "" },
+    ],
+    pathology: ["Acromegaly (GH excess → IGF-1 excess)", "Cushing's disease (ACTH-secreting adenoma)", "Prolactinoma (most common pituitary adenoma)", "Sheehan's syndrome (postpartum pituitary infarct)", "Central DI (ADH deficiency)"],
+    axes: ["HPA", "HPT", "HPG", "GH axis"],
+  },
+  thyroid: {
+    name: "Thyroid Gland",
+    subtitle: "Butterfly-shaped · Anterior neck, C5–T1 · ~25 g",
+    color: "#34d399",
+    class: "Follicular epithelium",
+    hormones: [
+      { name: "T₄ (Thyroxine)", fullName: "L-Thyroxine — prohormone", class: "Iodotyrosine (4 iodines)",
+        desc: "~93% of thyroid output. Relatively inactive; converted peripherally to T₃ by deiodinases (D1, D2). Long half-life (~7 days) provides hormonal buffering. T4 is the standard thyroid replacement drug.",
+        mech: "Peripheral 5'-deiodination → T₃ → TRβ nuclear receptor → gene transcription" },
+      { name: "T₃ (Triiodothyronine)", fullName: "3,5,3'-Triiodothyronine — active hormone", class: "Iodotyrosine (3 iodines)",
+        desc: "3–4× more potent than T₄, ~3× higher receptor affinity. Short half-life (~1 day). Regulates basal metabolic rate, thermogenesis, cardiac chronotropy/inotropy, CNS development, bone remodeling, and nearly every organ's gene expression.",
+        mech: "TRα/TRβ nuclear receptors → heterodimerize with RXR → transcriptional co-activation/repression" },
+      { name: "Calcitonin", fullName: "Calcitonin", class: "32-aa peptide (parafollicular C-cells)",
+        desc: "Secreted by C-cells (not follicular), not thyroid hormone. Inhibits osteoclast activity → ↓serum Ca²⁺. Physiologic role in humans is minor; tumor marker for medullary thyroid carcinoma (MTC).",
+        mech: "CT receptor → Gs → cAMP → ↓osteoclast bone resorption" },
+    ],
+    feedback: [
+      { src: "TRH (hypothalamus)", arrow: "→", dst: "TSH (pituitary)", note: "" },
+      { src: "TSH", arrow: "→", dst: "T₄/T₃ synthesis & release", note: "" },
+      { src: "T₃/T₄", arrow: "⊣", dst: "TRH & TSH", note: "long-loop −FB (primary driver)" },
+    ],
+    pathology: ["Graves' disease (TSH-R stimulating antibodies → hyperthyroidism)", "Hashimoto's thyroiditis (TPO/Tg antibodies → hypothyroidism)", "Toxic multinodular goiter", "Thyroid storm", "Medullary carcinoma (calcitonin marker)", "Congenital hypothyroidism (cretinism if untreated)"],
+    axes: ["HPT"],
+  },
+  parathyroid: {
+    name: "Parathyroid Glands",
+    subtitle: "4 (sometimes 3–6) glands · Posterior thyroid · ~140 mg total",
+    color: "#a3e635",
+    class: "Chief cells",
+    hormones: [
+      { name: "PTH", fullName: "Parathyroid Hormone", class: "84-aa polypeptide",
+        desc: "Master calcium/phosphate regulator. Minute-to-minute calcium homeostasis. Raises serum Ca²⁺ via three mechanisms simultaneously: (1) renal calcium reabsorption + phosphate excretion, (2) bone osteoclast activation (RANK-L pathway), (3) renal 1α-hydroxylase activation → calcitriol synthesis.",
+        mech: "CaSR (Ca²⁺-sensing receptor) → Gi → ↓cAMP → ↑PTH secretion when Ca²⁺ falls" },
+      { name: "PTHrP", fullName: "PTH-related Peptide", class: "Peptide (paracrine/endocrine)",
+        desc: "Homologous N-terminus to PTH, binds same receptor. Physiologic role: fetal Ca transport, chondrocyte differentiation. Pathologic: secreted by solid tumors → humoral hypercalcemia of malignancy (HHM).",
+        mech: "PTH1R → Gs/cAMP (same receptor as PTH)" },
+    ],
+    feedback: [
+      { src: "↓Serum Ca²⁺", arrow: "→", dst: "↑PTH secretion", note: "" },
+      { src: "↑PTH → bone, kidney, intestine", arrow: "→", dst: "↑Ca²⁺", note: "" },
+      { src: "↑Ca²⁺", arrow: "⊣", dst: "CaSR → ↓PTH", note: "direct ion feedback" },
+    ],
+    pathology: ["Primary hyperparathyroidism (adenoma → ↑PTH → hypercalcemia, 'bones/stones/groans/moans')", "Secondary hyperparathyroidism (CKD → ↓calcitriol/hyperphosphatemia → ↑PTH)", "Hypoparathyroidism (post-surgical, autoimmune) → tetany, Chvostek/Trousseau signs"],
+    axes: ["Ca²⁺-PTH-Vit D axis"],
+  },
+  thymus: {
+    name: "Thymus",
+    subtitle: "Bilobed lymphoepithelial organ · Anterior mediastinum · Involutes after puberty",
+    color: "#67e8f9",
+    class: "Neuroendocrine-immune",
+    hormones: [
+      { name: "Thymulin", fullName: "Thymulin (Facteur Thymique Sérique)", class: "Nonapeptide (zinc-dependent)",
+        desc: "Promotes T-cell maturation, induces CD markers, enhances NK cell activity. Requires zinc cofactor for bioactivity — zinc deficiency → immune senescence. Declines with age, parallel to thymic involution.",
+        mech: "Binds specific thymulin receptor → T-cell differentiation signaling" },
+      { name: "Thymosin α1", fullName: "Thymosin Alpha-1", class: "28-aa peptide",
+        desc: "Stimulates T-lymphocyte development; activates TLR9, enhances dendritic cell function. Clinical use: thymalfasin in immunocompromised patients, hepatitis B therapy.",
+        mech: "TLR2/9 agonism → NF-κB → type I IFN production" },
+      { name: "Thymopoietin", fullName: "Thymopoietin I/II", class: "Peptide",
+        desc: "Induces T-cell lineage commitment from bone marrow progenitors. Also modulates neuromuscular junction (myasthenia gravis connection: thymoma + anti-AChR antibodies).",
+        mech: "Inhibits cAMP phosphodiesterase → ↑cAMP in thymocytes" },
+    ],
+    feedback: [],
+    pathology: ["DiGeorge syndrome (22q11 deletion → thymic aplasia → T-cell deficiency)", "Myasthenia gravis (thymoma in 15%; anti-AChR antibodies)", "Thymic hyperplasia (Graves' disease association)"],
+    axes: ["Thymic–neuroendocrine immune axis"],
+  },
+  adrenal: {
+    name: "Adrenal Glands",
+    subtitle: "Cortex (3 zones) + Medulla · Retroperitoneal · ~4–6 g each",
+    color: "#fb923c",
+    class: "Cortex: steroidogenic; Medulla: chromaffin",
+    hormones: [
+      { name: "Cortisol", fullName: "Cortisol (Hydrocortisone)", class: "Glucocorticoid (C21 steroid) — Zona fasciculata",
+        desc: "Metabolic: gluconeogenesis, lipolysis, proteolysis. Immune: suppresses NF-κB, ↓prostaglandins, lymphocyte apoptosis. Permissive: required for catecholamine vasopressor response. Circadian: peak ~8 AM via CRH/ACTH. Catabolic in excess.",
+        mech: "GR (NR3C1) → cytoplasm → nucleus → GRE binding → transcriptional regulation" },
+      { name: "Aldosterone", fullName: "Aldosterone", class: "Mineralocorticoid (C21 steroid) — Zona glomerulosa",
+        desc: "Na⁺ retention (ENaC ↑), K⁺/H⁺ excretion at renal collecting duct. Regulated by RAAS (angiotensin II, hyperkalemia) — largely ACTH-independent. Primary driver of blood pressure via sodium/volume.",
+        mech: "MR (NR3C2) → nucleus → ↑ENaC, Na-K-ATPase, SGMS1 expression" },
+      { name: "DHEA/DHEA-S", fullName: "Dehydroepiandrosterone (Sulfate)", class: "Adrenal androgen — Zona reticularis",
+        desc: "Weak androgen; peripheral conversion to testosterone and estradiol (especially important in postmenopausal women). Peak production in 20s, declines linearly (adrenopause). DHEA-S has extremely long half-life (~10 h).",
+        mech: "Peripheral aromatase/5α-reductase → active sex steroids → AR/ERα" },
+      { name: "Epinephrine (Epi)", fullName: "Epinephrine (Adrenaline)", class: "Catecholamine — Adrenal medulla (80%)",
+        desc: "Fight-or-flight: ↑HR, ↑contractility, bronchodilation, glycogenolysis/gluconeogenesis. β₂ > α at physiologic doses (vasodilatory); switches to α at high doses. Half-life ~2 min. Synthesized from NE by PNMT (induced by cortisol — anatomic co-location is purposeful).",
+        mech: "β1/β2/α1 adrenoceptors → cAMP / Gq pathways" },
+      { name: "Norepinephrine (NE)", fullName: "Norepinephrine (Noradrenaline)", class: "Catecholamine — Adrenal medulla (20%)",
+        desc: "Predominantly α agonist → vasoconstriction → ↑BP (reflex bradycardia). Primary NE is from sympathetic nerve terminals; adrenal contributes during high stress. Precursor to epinephrine.",
+        mech: "α1 → Gq → IP₃/DAG; α2 → Gi → ↓cAMP (presynaptic)" },
+    ],
+    feedback: [
+      { src: "CRH → ACTH", arrow: "→", dst: "Cortisol (zona fasciculata)", note: "" },
+      { src: "Cortisol", arrow: "⊣", dst: "CRH & ACTH", note: "long-loop −FB; disrupted in Cushing's" },
+      { src: "Angiotensin II + ↑K⁺", arrow: "→", dst: "Aldosterone", note: "ACTH-independent" },
+      { src: "Sympathetic preganglionic fibers (ACh)", arrow: "→", dst: "Medullary catecholamines", note: "" },
+    ],
+    pathology: ["Cushing's syndrome (cortisol excess)", "Addison's disease (adrenocortical insufficiency — 'tan, faint, crave salt')", "Conn's syndrome (primary hyperaldosteronism — hypertension + hypokalemia)", "Congenital Adrenal Hyperplasia (CAH — 21-OH deficiency most common)", "Pheochromocytoma (medullary catecholamine tumor — paroxysmal HTN)"],
+    axes: ["HPA"],
+  },
+  pancreas: {
+    name: "Pancreas (Endocrine)",
+    subtitle: "Islets of Langerhans · ~1–2% of pancreatic mass · ~1 million islets",
+    color: "#facc15",
+    class: "Islet cells (α, β, δ, PP, ε)",
+    hormones: [
+      { name: "Insulin", fullName: "Insulin", class: "51-aa polypeptide — β-cells (60–70%)",
+        desc: "Anabolic master: ↑glucose uptake (GLUT4 translocation in muscle/fat), glycogen synthesis, lipogenesis, protein synthesis; simultaneously suppresses gluconeogenesis, lipolysis, ketogenesis. Released in pulsatile biphasic pattern. C-peptide released equimolarly (clinical marker of endogenous insulin).",
+        mech: "Insulin receptor (RTK) → IRS-1/2 → PI3K/Akt → GLUT4 translocation, GSK-3 inhibition, FoxO1 suppression" },
+      { name: "Glucagon", fullName: "Glucagon", class: "29-aa peptide — α-cells (15–20%)",
+        desc: "Catabolic counter-regulatory hormone. Hepatic glycogenolysis + gluconeogenesis. Stimulates ketogenesis. Key in hypoglycemia defense and prolonged fasting. Paradoxically hypersecreated in T2DM (contributes to fasting hyperglycemia).",
+        mech: "GCGR → Gs → cAMP → PKA → phosphorylates glycogen phosphorylase kinase, PEPCK" },
+      { name: "Somatostatin", fullName: "Somatostatin (δ-cells)", class: "14/28-aa peptide — δ-cells",
+        desc: "Local paracrine inhibitor of both insulin and glucagon; also inhibits GH, TSH, GI hormones. Analogue octreotide is a major clinical drug (acromegaly, carcinoid, bleeding varices).",
+        mech: "SSTR1–5 → Gi → ↓cAMP, ↑K⁺ channel → hyperpolarization → ↓secretion" },
+      { name: "PP / Ghrelin", fullName: "Pancreatic Polypeptide / Ghrelin (ε-cells)", class: "Peptides",
+        desc: "PP: released post-meals, inhibits pancreatic enzyme secretion and gallbladder contraction. Ghrelin: orexigenic ('hunger hormone'); released pre-meals from stomach and ε-cells; GH secretagogue; activates ARC AgRP/NPY neurons.",
+        mech: "Ghrelin → GHSR1a → Gq/Gi → hypothalamic appetite circuits" },
+    ],
+    feedback: [
+      { src: "↑Blood glucose (>5 mmol/L)", arrow: "→", dst: "β-cell insulin release (KATP channel closure)", note: "" },
+      { src: "Insulin", arrow: "→", dst: "↓Glucose → ↓insulin secretion", note: "substrate-driven −FB" },
+      { src: "↓Glucose / ↑AA / stress", arrow: "→", dst: "↑Glucagon", note: "" },
+      { src: "Insulin", arrow: "⊣", dst: "Glucagon (paracrine)", note: "" },
+    ],
+    pathology: ["Type 1 DM (β-cell autoimmune destruction; absolute insulin deficiency)", "Type 2 DM (insulin resistance + progressive β-cell failure)", "DKA (glucagon-driven ketogenesis in insulin deficiency)", "Insulinoma (fasting hypoglycemia, Whipple's triad)", "Glucagonoma (4 Ds: Dermatitis necrolytica migrans, Diabetes, DVT, Depression)"],
+    axes: ["Glucose homeostasis axis", "GH axis (somatostatin)"],
+  },
+  gonads: {
+    name: "Gonads",
+    subtitle: "Ovaries / Testes · Gonadal steroids + peptides",
+    color: "#e879f9",
+    class: "Steroidogenic + gametogenic",
+    hormones: [
+      { name: "Estradiol (E₂)", fullName: "17β-Estradiol", class: "C18 estrogen steroid — Granulosa cells (ovary)",
+        desc: "Dominant estrogen in premenopausal women. Positive effects: endometrial proliferation, bone density, HDL ↑, vasodilation. Unique positive feedback: rising E₂ in late follicular phase triggers LH surge (exception to negative feedback paradigm).",
+        mech: "ERα/ERβ nuclear receptors → ERE binding → genomic effects; also rapid non-genomic via PI3K/MAPK" },
+      { name: "Progesterone", fullName: "Progesterone", class: "C21 progestogen — Corpus luteum",
+        desc: "Secretory phase endometrium (implantation readiness), thermogenic (basal body temperature ↑0.5°C at ovulation), cervical mucus thickening, relaxes uterine smooth muscle in pregnancy, negative feedback on LH/FSH.",
+        mech: "PR-A/PR-B → transcriptional regulation; also membrane receptor PGRMC1" },
+      { name: "Testosterone", fullName: "Testosterone", class: "C19 androgen steroid — Leydig cells (testes)",
+        desc: "Primary male androgen. 98% protein-bound (SHBG, albumin). Converted to DHT (5α-reductase, type 2 — high affinity AR ligand for prostate/hair follicles) or E₂ (aromatase — brain/bone). Anabolic (muscle, RBC), virilizing, libido, spermatogenesis support.",
+        mech: "AR (NR3C4) → nucleus → ARE → anabolic gene expression; DHT: 10× higher AR affinity" },
+      { name: "Inhibin A/B", fullName: "Inhibin A and B", class: "Dimeric glycoprotein (TGF-β superfamily)",
+        desc: "Selectively inhibits FSH (not LH) from pituitary — critical in FSH feedback loop. Inhibin B: marker of Sertoli cell function and spermatogenesis. Inhibin A: marker used in prenatal Down syndrome screening (part of quadruple test).",
+        mech: "Binds activin receptor → phospho-SMAD2/3 independent pathway → ↓FSH β-subunit transcription" },
+      { name: "AMH", fullName: "Anti-Müllerian Hormone", class: "Glycoprotein (TGF-β superfamily)",
+        desc: "Males: Sertoli cells → regression of Müllerian ducts in fetal development. Females: produced by antral follicles → inhibits primordial follicle recruitment (ovarian reserve marker). Critical in sex differentiation and fertility assessment.",
+        mech: "AMHRII → SMAD1/5/8 signaling → Müllerian duct mesenchyme apoptosis" },
+    ],
+    feedback: [
+      { src: "GnRH (pulsatile)", arrow: "→", dst: "LH/FSH → gonads", note: "" },
+      { src: "Estradiol (low/early follicular)", arrow: "⊣", dst: "GnRH/LH/FSH", note: "negative feedback" },
+      { src: "Estradiol (high/late follicular)", arrow: "→", dst: "LH surge!", note: "positive feedback → ovulation" },
+      { src: "Testosterone/Estradiol (males)", arrow: "⊣", dst: "GnRH/LH/FSH", note: "negative feedback" },
+      { src: "Inhibin B", arrow: "⊣", dst: "FSH specifically", note: "" },
+    ],
+    pathology: ["PCOS (anovulation, hyperandrogenism, insulin resistance)", "Primary ovarian insufficiency (FSH ↑ + ↓E₂)", "Hypogonadotropic hypogonadism (↓GnRH → ↓LH/FSH → ↓sex steroids)", "Klinefelter syndrome (47,XXY — primary testicular failure)", "Turner syndrome (45,X — streak gonads, ↑FSH/LH)"],
+    axes: ["HPG"],
+  },
+  pineal: {
+    name: "Pineal Gland",
+    subtitle: "Neuroendocrine transducer · Epithalamus · ~150 mg",
+    color: "#818cf8",
+    class: "Pinealocytes",
+    hormones: [
+      { name: "Melatonin", fullName: "N-acetyl-5-methoxytryptamine", class: "Indoleamine (tryptophan-derived)",
+        desc: "Circadian zeitgeber; synthesis driven by darkness via retinohypothalamic tract → SCN → superior cervical ganglion (NE) → pineal. Peak 2–4 AM. Inhibits GnRH (reproductive suppression in seasonal animals, attenuated in humans). MT1/MT2 receptors in SCN → phase shift. Also antioxidant, immunomodulatory.",
+        mech: "Darkness → ↑NE → β-adrenoceptor → cAMP → AANAT ↑ + HIOMT ↑ → melatonin synthesis" },
+    ],
+    feedback: [
+      { src: "Light (retina → SCN)", arrow: "⊣", dst: "Melatonin synthesis", note: "photic suppression" },
+      { src: "Melatonin", arrow: "→", dst: "SCN MT1/MT2 receptors", note: "circadian phase regulation" },
+    ],
+    pathology: ["Pineal tumors (germinoma → precocious puberty via ↓melatonin → ↑GnRH)", "Circadian rhythm disorders (delayed sleep phase, jet lag)", "Seasonal Affective Disorder (SAD — attenuated melatonin amplitude)"],
+    axes: ["Circadian axis", "HPG (seasonal modulation)"],
+  },
+};
+
+const AXES = {
+  HPA: {
+    name: "HPA Axis — Hypothalamic-Pituitary-Adrenal",
+    nodes: [
+      { label: "Hypothalamus", hormone: "CRH (pulsatile, ↑stress, circadian AM peak)", color: "#38bdf8" },
+      { label: "Anterior Pituitary", hormone: "ACTH (from POMC; half-life ~10 min)", color: "#f472b6" },
+      { label: "Adrenal Cortex", hormone: "Cortisol (glucocorticoid; peak 6–8 AM)", color: "#fb923c" },
+      { label: "Target Tissues", hormone: "Metabolic, immune, CNS effects", color: "#64748b" },
+    ],
+    negFeedback: "Cortisol exerts negative feedback at both hypothalamus (↓CRH) and pituitary (↓ACTH sensitivity). This loop is disrupted in Cushing's syndrome; the overnight dexamethasone suppression test exploits it diagnostically.",
+  },
+  HPT: {
+    name: "HPT Axis — Hypothalamic-Pituitary-Thyroid",
+    nodes: [
+      { label: "Hypothalamus", hormone: "TRH (also stimulates prolactin)", color: "#38bdf8" },
+      { label: "Anterior Pituitary", hormone: "TSH (glycoprotein; T½ ~60 min)", color: "#f472b6" },
+      { label: "Thyroid", hormone: "T₄ (prohormone) → T₃ (active; D2 deiodinase)", color: "#34d399" },
+      { label: "Tissues", hormone: "BMR, thermogenesis, cardiac, CNS development", color: "#64748b" },
+    ],
+    negFeedback: "T₃ (not T₄) exerts potent negative feedback on TSH synthesis/secretion. TSH is the most sensitive clinical marker of thyroid dysfunction — abnormal before T₄/T₃ become abnormal (subclinical disease). TRH role is modulatory; TSH-pituitary T₃ feedback is dominant.",
+  },
+  HPG: {
+    name: "HPG Axis — Hypothalamic-Pituitary-Gonadal",
+    nodes: [
+      { label: "Hypothalamus", hormone: "GnRH (PULSATILE — frequency encodes signal)", color: "#38bdf8" },
+      { label: "Anterior Pituitary", hormone: "LH + FSH (glycoproteins; share α-subunit)", color: "#f472b6" },
+      { label: "Gonads", hormone: "Testosterone / Estradiol / Progesterone + Inhibin", color: "#e879f9" },
+      { label: "Target Tissues", hormone: "Reproduction, bone, CVD risk, CNS", color: "#64748b" },
+    ],
+    negFeedback: "Uniquely: in women during late follicular phase, rising estradiol SWITCHES from negative to positive feedback → LH surge → ovulation. GnRH frequency modulation: slow pulses favor FSH; rapid pulses favor LH. Continuous GnRH (agonist therapy) paradoxically DOWN-regulates — used in prostate cancer, endometriosis.",
+  },
+};
+
+const INTERACTIONS = [
+  {
+    pair: "Insulin ↔ Cortisol",
+    desc: "Cortisol antagonizes insulin at every level: ↓GLUT4 expression, ↑gluconeogenesis, ↑lipolysis (FFA competing substrate). Chronic hypercortisolism → iatrogenic diabetes. Cortisol excess also suppresses insulin secretion directly."
+  },
+  {
+    pair: "Thyroid hormones ↔ Catecholamines",
+    desc: "T₃ upregulates β-adrenoceptor expression and sensitizes the heart to catecholamines — explaining why propranolol (β-blocker) is used acutely in thyroid storm. Addisonian crisis + hypothyroidism can mask each other: always replace cortisol before thyroid hormone."
+  },
+  {
+    pair: "GH / IGF-1 ↔ Insulin",
+    desc: "GH is counter-regulatory to insulin (\"diabetogenic\"). IGF-1 (structurally homologous to proinsulin) actually HAS insulin-like activity via IR cross-binding. Acromegaly → insulin resistance; GH deficiency → ↑insulin sensitivity + fasting hypoglycemia risk."
+  },
+  {
+    pair: "Cortisol ↔ Aldosterone (Mineralocorticoid Escape)",
+    desc: "Cortisol binds mineralocorticoid receptor (MR) with equal affinity to aldosterone — prevented by 11β-HSD2 enzyme converting cortisol to inactive cortisone in kidney. 11β-HSD2 inhibition (licorice — glycyrrhizin) → apparent mineralocorticoid excess despite normal aldosterone."
+  },
+  {
+    pair: "Melatonin ↔ GnRH / Reproductive Axis",
+    desc: "Long winter nights → prolonged melatonin → GnRH suppression → seasonal reproductive quiescence (important in seasonal breeders). In humans, pubertal onset correlates with declining melatonin amplitude. Blind individuals with free-running circadian rhythms often have disrupted gonadal cycles."
+  },
+  {
+    pair: "Adipose Tissue as Endocrine Organ",
+    desc: "Leptin (satiety signal, ↑with fat mass) permissively enables GnRH/LH/FSH secretion — starvation-induced anovulation is leptin-mediated. Adiponectin (anti-inflammatory, insulin-sensitizing) declines in obesity. Aromatase in adipose tissue converts androgens → estradiol: estrogen excess in obese males (gynecomastia, ↑breast cancer risk)."
+  },
+  {
+    pair: "Bone as Endocrine Organ — Osteocalcin",
+    desc: "Undercarboxylated osteocalcin (from osteoblasts) acts as a hormone: stimulates β-cell proliferation and insulin secretion, enhances muscle glucose uptake during exercise, promotes testosterone synthesis. Reciprocally, insulin signaling in osteoblasts regulates bone remodeling."
+  },
+  {
+    pair: "PTH ↔ Vitamin D ↔ FGF-23 (Phosphatonin Axis)",
+    desc: "PTH → ↑renal 1α-hydroxylase → ↑calcitriol → ↑intestinal Ca/PO₄ absorption. But ↑PO₄ → osteocytes release FGF-23 → FGFR1/Klotho → ↓1α-hydroxylase + ↑24-hydroxylase + ↓NaPi cotransporter (phosphaturia). FGF-23 excess (X-linked hypophosphatemia) → rickets despite normal PTH. This 3-way crosstalk is deranged in CKD."
+  },
+];
+
+// ── State ──
+let activeGland = null;
+let activeTab = 'gland';
+
+// ── Tab switching ──
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    activeTab = t.dataset.tab;
+    renderContent();
+  });
+});
+
+// ── Gland dot clicks ──
+document.querySelectorAll('.gland-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    const g = dot.dataset.gland;
+    if (activeGland === g) { return; }
+    selectGland(g);
+  });
+});
+
+function selectGland(g) {
+  activeGland = g;
+  // update dots
+  document.querySelectorAll('.gland-dot').forEach(d => d.classList.remove('active'));
+  document.querySelectorAll(`[data-gland="${g}"]`).forEach(d => d.classList.add('active'));
+  // update labels
+  document.querySelectorAll('.gland-label').forEach(l => l.classList.remove('active'));
+  const lbl = document.getElementById(`lbl-${g}`);
+  if (lbl) lbl.classList.add('active');
+  // update status
+  const data = DATA[g];
+  if (data) {
+    document.getElementById('sb-gland').textContent = data.name;
+    document.getElementById('sb-hormones').textContent = data.hormones.map(h => h.name).join(', ');
+    document.getElementById('sb-class').textContent = data.class;
+  }
+  // switch to gland tab and render
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelector('[data-tab="gland"]').classList.add('active');
+  activeTab = 'gland';
+  renderContent();
+}
+
+function renderContent() {
+  const ca = document.getElementById('content-area');
+  if (activeTab === 'gland') {
+    if (!activeGland || !DATA[activeGland]) {
+      ca.innerHTML = `<div class="placeholder"><span class="big">⬡</span>Click a gland on the diagram<br/>or browse via tabs above</div>`;
+      return;
+    }
+    const d = DATA[activeGland];
+    let html = `
+      <div class="gland-title" style="color:${d.color}">${d.name}</div>
+      <div class="gland-subtitle">${d.subtitle}</div>
+      <div class="section-head">Hormones & Mechanisms</div>
+      <div class="hormone-grid">
+        ${d.hormones.map(h => `
+          <div class="hormone-card">
+            <div class="h-name">${h.name} <span style="color:var(--muted);font-weight:400;font-size:10px">— ${h.fullName}</span></div>
+            <div class="h-class">${h.class}</div>
+            <div class="h-desc">${h.desc}</div>
+            <div class="h-mech">⚙ ${h.mech}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    if (d.feedback.length > 0) {
+      html += `<div class="section-head">Feedback Architecture</div>
+      <div class="feedback-box">
+        ${d.feedback.map(f => `
+          <div class="fb-row">
+            <div class="fb-node">${f.src}</div>
+            <div class="fb-arrow">${f.arrow === '⊣' ? '⊣' : '→'}</div>
+            <div class="fb-node" style="${f.arrow === '⊣' ? 'border-color:var(--accent3);color:var(--accent3)' : ''}">${f.dst}</div>
+            ${f.note ? `<div class="fb-neg">${f.note}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>`;
+    }
+    if (d.pathology.length > 0) {
+      html += `<div class="section-head">Key Pathologies</div>
+      <div class="path-list">
+        ${d.pathology.map(p => `<div class="path-tag">${p}</div>`).join('')}
+      </div>`;
+    }
+    ca.innerHTML = html;
+  }
+  else if (activeTab === 'overview') {
+    let html = `
+      <div class="overview-intro">
+        The endocrine system encodes information chemically — hormones are molecular signals released into the bloodstream
+        (endocrine), locally (paracrine), or onto the same cell (autocrine). Unlike the nervous system's millisecond
+        electrochemical signaling, endocrine signals operate on timescales of minutes to weeks, coordinating development,
+        metabolism, reproduction, stress response, and homeostasis. Crucially, most axes are hierarchically organized
+        and governed by negative feedback, creating robust setpoint regulation.
+      </div>
+      <div class="overview-grid">
+        ${Object.entries(DATA).map(([key, d]) => `
+          <div class="ov-card" onclick="selectGland('${key}')">
+            <div class="ov-name" style="color:${d.color}">${d.name}</div>
+            <div class="ov-tag">${d.class}</div>
+            <div style="margin-top:6px;color:var(--muted);font-size:10px">${d.hormones.map(h => h.name).join(' · ')}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    ca.innerHTML = html;
+  }
+  else if (activeTab === 'axes') {
+    let html = ``;
+    Object.entries(AXES).forEach(([key, ax]) => {
+      html += `
+        <div class="section-head">${ax.name}</div>
+        <div class="axis-diagram">
+          ${ax.nodes.map((n, i) => `
+            <div class="axis-node" style="border-color:${n.color}30">
+              <div class="ax-title" style="color:${n.color}">${n.label}</div>
+              <div style="color:var(--muted);font-size:11px">${n.hormone}</div>
+            </div>
+            ${i < ax.nodes.length - 1 ? `<div class="axis-connector"><div class="axis-arrow">↓</div></div>` : ''}
+          `).join('')}
+          <div class="neg-feedback">
+            ⊣ Negative feedback: ${ax.negFeedback}
+          </div>
+        </div>
+      `;
+    });
+    ca.innerHTML = html;
+  }
+  else if (activeTab === 'interactions') {
+    let html = `
+      <div class="overview-intro">
+        The endocrine system is a network, not a collection of isolated loops. These cross-axis interactions
+        explain many clinical phenomena and why single-axis thinking can be misleading.
+      </div>
+    `;
+    INTERACTIONS.forEach(item => {
+      html += `
+        <div class="interact-item">
+          <div class="section-head" style="margin-top:16px">${item.pair}</div>
+          <div style="color:var(--text);font-size:12px;line-height:1.7">${item.desc}</div>
+        </div>
+      `;
+    });
+    ca.innerHTML = html;
+  }
+}
+
+// Initialize
+renderContent();
+</script>
+</body>
+</html>
